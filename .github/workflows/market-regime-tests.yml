@@ -1,0 +1,30 @@
+name: GSAT Market Regime Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/market-regime.ts"
+      - "lib/market-regime-tests.ts"
+      - ".github/workflows/market-regime-tests.yml"
+  push:
+    branches: [phase1-market-regime]
+    paths:
+      - "lib/market-regime.ts"
+      - "lib/market-regime-tests.ts"
+      - ".github/workflows/market-regime-tests.yml"
+
+jobs:
+  market-regime:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install project dependencies
+        run: npm install --ignore-scripts
+      - name: Run deterministic market-regime tests
+        run: npx --yes tsx -e "import { runMarketRegimeTests } from './lib/market-regime-tests.ts'; console.log(runMarketRegimeTests())"

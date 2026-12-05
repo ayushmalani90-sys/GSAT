@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { analyzeVerified } from "../../../lib/technical-advanced";
+import { analyzeMarketRegime } from "../../../lib/market-regime";
 import type { TechnicalCandle } from "../../../lib/technical";
 import { normalizeMasterCandles } from "../../../lib/market-data/master-ohlc";
 import { ANALYSIS_SOURCE_POLICY, analysisSourceNote } from "../../../lib/analysis-source-policy";
@@ -46,10 +47,10 @@ async function fetchBiquoteTick(symbol: SymbolCode) {
 }
 
 async function buildMtf(symbol: SymbolCode) {
-  const out: Record<string, ReturnType<typeof analyzeVerified>> = {};
+  const out: Record<string, ReturnType<typeof analyzeVerified> & { regime: ReturnType<typeof analyzeMarketRegime> }> = {};
   for (const tf of TIMEFRAMES) {
     const candles = await fetchHistory(symbol, TF_AGGREGATION[tf]);
-    out[tf] = analyzeVerified(candles);
+    out[tf] = { ...analyzeVerified(candles), regime: analyzeMarketRegime(candles) };
   }
   return out;
 }
@@ -74,12 +75,14 @@ export async function GET(request: Request) {
       generatedAt: new Date().toISOString(), timeframe,
       feed: { gold: { ...goldTick, price: goldTick.mid, source: "BiQuote" }, silver: { ...silverTick, price: silverTick.mid, source: "BiQuote" } },
       history: { goldSamples: goldCandles.length, silverSamples: silverCandles.length, target: MAX_CANDLES },
-      gold: { intraday: gold }, silver: { intraday: silver },
+      gold: { intraday: { ...gold, regime: analyzeMarketRegime(goldCandles) } },
+      silver: { intraday: { ...silver, regime: analyzeMarketRegime(silverCandles) } },
       mtf: { gold: goldMtf, silver: silverMtf },
       methodology: {
         note: analysisSourceNote(),
         indicators: "EMA 20/50/200 use close prices with SMA-seeded EMA recursion; RSI 14 uses Wilder RMA of gains/losses; MACD uses EMA 12/26 and EMA 9 signal; ATR 14 uses True Range smoothed with Wilder RMA.",
         advanced: "Structural zones use confirmed pivots and distance-independent strength; Fibonacci uses the latest qualifying alternating confirmed swing; Volume Profile distributes broker/tick volume across candle ranges and calculates a 70% value area; candlestick quality is geometric and not a win probability.",
+        regime: "Phase 1 regime classification uses Wilder ADX/+DI/-DI, Choppiness Index, confirmed HH/HL or LH/LL structure, and EMA alignment/slope. It classifies only completed BiQuote candles. Evidence score is agreement among inputs, not a probability of future price movement.",
         dataQuality: "Only completed BiQuote candles are analyzed. Historical requests paginate only through explicit BiQuote nextCursor/next_cursor fields and never infer pagination. OANDA is not used for calculations.",
         display: "TradingView OANDA widgets remain display-only. No OANDA API is used.",
       },
