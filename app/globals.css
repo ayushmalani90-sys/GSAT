@@ -54,3 +54,25 @@ button { cursor: pointer; }
   .gsat-spot-grid, .gsat-chart-grid, .gsat-technical-columns { grid-template-columns: 1fr !important; }
   .gsat-timeframe-wrap { align-items: flex-start !important; flex-direction: column !important; }
 }
+
+
+/* Phase 1 market-regime panel: compact addition inside existing technical cards */
+.gsat-regime-card { margin-top: 12px; padding: 14px; border: 1px solid #29415e; border-radius: 14px; background: #07172b; }
+.gsat-regime-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gsat-regime-label { margin-top: 5px; font-size: 22px; line-height: 1.15; font-weight: 800; }
+.gsat-regime-label.positive { color: #59d6a0; }
+.gsat-regime-label.negative { color: #ff8585; }
+.gsat-regime-label.neutral { color: #f2cf76; }
+.gsat-regime-score { font-size: 24px; font-weight: 800; text-align: right; white-space: nowrap; }
+.gsat-regime-score span { display: block; color: #8fa4bc; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.gsat-regime-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 12px; }
+.gsat-regime-metrics > div { min-width: 0; padding: 8px; border: 1px solid #1d3550; border-radius: 9px; background: #091d33; }
+.gsat-regime-metrics span { display: block; color: #8fa4bc; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+.gsat-regime-metrics strong { display: block; margin-top: 4px; color: #e8eef7; font-size: 13px; overflow-wrap: anywhere; }
+.gsat-regime-reasons { display: grid; gap: 5px; margin-top: 10px; color: #b5c5d8; font-size: 11px; line-height: 1.4; }
+.gsat-regime-warning { margin-top: 9px; padding: 8px 9px; border-left: 2px solid #c99a2e; background: rgba(201,154,46,.08); color: #e6c77e; font-size: 11px; line-height: 1.4; }
+.gsat-regime-foot { margin-top: 9px; color: #71869e; font-size: 10px; }
+@media (max-width: 520px) {
+  .gsat-regime-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gsat-regime-label { font-size: 19px; }
+}
