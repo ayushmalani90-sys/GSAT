@@ -58,6 +58,10 @@ export function runMarketRegimeTests() {
   assert(insufficient.evidenceCoverage === 0, "Insufficient history reported nonzero evidence coverage");
   cases += 1;
 
+  const limitedHistory = analyzeMarketRegime(trendingFixture(1, 168));
+  assert(limitedHistory.warnings.some(warning => warning.includes("EMA200 is unavailable")), "EMA200 history limitation was not disclosed");
+  cases += 1;
+
   const invalid = analyzeMarketRegime([
     ...trendingFixture(1),
     { ...candle(999, 100), h: 90, l: 110 },
@@ -65,5 +69,5 @@ export function runMarketRegimeTests() {
   assert(invalid.label === "Uptrend", "Invalid OHLC row corrupted an otherwise valid regime classification");
   cases += 1;
 
-  return { passed: true, cases, note: "Deterministic regime tests cover directional trends, flat conditions, minimum history and invalid OHLC filtering." };
+  return { passed: true, cases, note: "Deterministic regime tests cover directional trends, flat conditions, minimum history, EMA200 history limitations and invalid OHLC filtering." };
 }
