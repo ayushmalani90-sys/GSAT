@@ -171,9 +171,13 @@ export function analyzeMarketRegime(input: TechnicalCandle[]): MarketRegime {
   reasons.push("EMA structure: " + ema.state + (ema.ema20SlopePct == null ? "." : " (EMA20 slope " + ema.ema20SlopePct.toFixed(4) + "% over five candles)."));
 
   let label: MarketRegimeLabel = "Transition / Uncertain";
-  if (trendStrength && directionalChop && bullishDI && bullishVotes >= 2 && (bullishStructure || ema.state === "Bullish")) {
+  if (trendStrength && directionalChop && bullishDI && bullishVotes >= 2 &&
+      structure !== "Bearish (LH/LL)" && ema.state !== "Bearish" &&
+      (bullishStructure || ema.state === "Bullish")) {
     label = "Uptrend";
-  } else if (trendStrength && directionalChop && bearishDI && bearishVotes >= 2 && (bearishStructure || ema.state === "Bearish")) {
+  } else if (trendStrength && directionalChop && bearishDI && bearishVotes >= 2 &&
+      structure !== "Bullish (HH/HL)" && ema.state !== "Bullish" &&
+      (bearishStructure || ema.state === "Bearish")) {
     label = "Downtrend";
   } else if ((choppiness != null && choppiness >= 61.8 && (dmi.adx == null || dmi.adx < 25)) ||
              (dmi.adx != null && dmi.adx < 18 && structure === "Mixed" && ema.state === "Mixed")) {
@@ -187,9 +191,17 @@ export function analyzeMarketRegime(input: TechnicalCandle[]): MarketRegime {
   if (label === "Transition / Uncertain") warnings.push("The evidence is mixed or does not meet the regime thresholds; GSAT is deliberately withholding a directional label.");
 
   const totalSignals = [dmi.adx != null, dmi.plusDI != null && dmi.minusDI != null, choppiness != null, structure !== "Unclear", ema.state !== "Unavailable"].filter(Boolean).length;
-  const alignedSignals = label === "Uptrend" ? bullishVotes : label === "Downtrend" ? bearishVotes : label === "Consolidation" ? [choppiness != null && choppiness >= 61.8, dmi.adx != null && dmi.adx < 25, structure === "Mixed", ema.state === "Mixed"].filter(Boolean).length : 0;
+  const consolidationVotes = [choppiness != null && choppiness >= 61.8, dmi.adx != null && dmi.adx < 25, structure === "Mixed", ema.state === "Mixed"].filter(Boolean).length;
   const evidenceCoverage = Math.round(totalSignals / 5 * 100);
-  const evidenceScore = totalSignals ? Math.round(alignedSignals / Math.max(1, totalSignals) * 100) : 0;
+  // Evidence score measures agreement among the relevant signals for the displayed
+  // regime; it is deliberately not a probability or a forecast confidence.
+  const evidenceScore = label === "Uptrend"
+    ? Math.round(bullishVotes / 3 * 100)
+    : label === "Downtrend"
+      ? Math.round(bearishVotes / 3 * 100)
+      : label === "Consolidation"
+        ? Math.round(consolidationVotes / 4 * 100)
+        : Math.round(Math.max(bullishVotes, bearishVotes) / 3 * 100);
   return {
     label, evidenceScore, evidenceCoverage,
     adx: dmi.adx, plusDI: dmi.plusDI, minusDI: dmi.minusDI, choppiness,
