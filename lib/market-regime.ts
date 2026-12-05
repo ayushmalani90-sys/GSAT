@@ -155,6 +155,7 @@ export function analyzeMarketRegime(input: TechnicalCandle[]): MarketRegime {
   const choppiness = calculateChoppiness(candles);
   const structure = classifyStructure(candles);
   const ema = calculateEmaState(candles);
+  if (candles.length < 200) warnings.push("EMA200 is unavailable with the current candle history; EMA regime alignment uses EMA20/EMA50 only.");
   const bullishDI = dmi.plusDI != null && dmi.minusDI != null && dmi.plusDI > dmi.minusDI;
   const bearishDI = dmi.plusDI != null && dmi.minusDI != null && dmi.minusDI > dmi.plusDI;
   const trendStrength = dmi.adx != null && dmi.adx >= 25;
