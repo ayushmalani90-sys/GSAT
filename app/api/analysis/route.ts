@@ -5,6 +5,7 @@ import { normalizeMasterCandles } from "../../../lib/market-data/master-ohlc";
 import { ANALYSIS_SOURCE_POLICY, analysisSourceNote } from "../../../lib/analysis-source-policy";
 import { classifyMarketRegime } from "../../../lib/market-regime";
 import { calculateDmi } from "../../../lib/trend-quality";
+import { calculateRegimePersistence } from "../../../lib/regime-persistence";
 
 type BiquoteTick = { symbol?: string; mid?: number; bid?: number; ask?: number; dayDiffPercent?: number; timestamp?: string; stale?: boolean; marketState?: string; quoteAgeSeconds?: number };
 type CandleResponse = { bars?: Array<Record<string, unknown>>; message?: string; nextCursor?: string; next_cursor?: string };
@@ -53,6 +54,7 @@ function analyzeWithHistory(candles: TechnicalCandle[]) {
   return {
     ...analyzeVerified(sorted),
     regime: classifyMarketRegime(sorted),
+    regimePersistence: calculateRegimePersistence(sorted),
     trendQuality: calculateDmi(sorted),
     historyWindow: {
       firstClosedCandleAt: sorted[0]?.t ?? null,
@@ -99,6 +101,7 @@ export async function GET(request: Request) {
         indicators: "EMA 20/50/200 use close prices with SMA-seeded EMA recursion; RSI 14 uses Wilder RMA of gains/losses; MACD uses EMA 12/26 and EMA 9 signal; ATR 14 uses True Range smoothed with Wilder RMA.",
         advanced: "Structural zones use confirmed pivots and distance-independent strength; Fibonacci uses the latest qualifying alternating confirmed swing; Volume Profile distributes broker/tick volume across candle ranges and calculates a 70% value area; candlestick quality is geometric and not a win probability.",
         dataQuality: "Only completed BiQuote candles are analyzed. BiQuote documents rolling OHLC windows (M15 192, H1 168, H4 180, D1 500), not an archive. Requests cannot manufacture older history; EMA200 remains unavailable on timeframes with fewer than 200 closed candles. First/last closed-candle timestamps are returned for audit. OANDA is not used for calculations.",
+        regimePersistence: "Regime persistence counts consecutive completed candles with the same rule-based regime classification, recalculated on each historical prefix. It is bounded to the latest 20 candles and reports 20+ when the lookback cap is reached. It describes recent continuity, not future persistence.",
         display: "TradingView OANDA widgets remain display-only. No OANDA API is used.",
       },
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
