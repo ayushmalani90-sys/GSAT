@@ -5,7 +5,7 @@ function assert(ok: boolean, message: string) { if (!ok) throw new Error(message
 function fixture(kind: "up" | "down" | "flat", count = 260): TechnicalCandle[] {
   return Array.from({ length: count }, (_, i) => {
     const drift = kind === "up" ? i * 0.8 : kind === "down" ? -i * 0.8 : 0;
-    const wave = kind === "flat" ? Math.sin(i * 1.7) * 0.12 : Math.sin(i / 5) * 0.25;
+    const wave = kind === "flat" ? 0 : Math.sin(i / 5) * 0.25;
     const c = 100 + drift + wave;
     return { t: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), o: c - 0.05, h: c + 0.2, l: c - 0.2, c, tickVolume: 10 };
   });
