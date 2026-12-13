@@ -1,5 +1,5 @@
 import type { TechnicalCandle } from "./technical";
-import { calculateDmi } from "./trend-quality";
+import { calculateDmi, classifyAdxMovement } from "./trend-quality";
 
 function assert(ok: boolean, message: string) { if (!ok) throw new Error(message); }
 function fixture(kind: "up" | "down" | "flat", count = 260): TechnicalCandle[] {
@@ -24,5 +24,11 @@ export function runTrendQualityTests() {
   assert(Math.abs((down.minusDi14 ?? 0) - 79.6643549354) < 0.02, "Falling fixture -DI differs from independent reference value.");
   assert(flat.pressure === "balanced" && flat.adx14 === 0, "Flat fixture must have balanced pressure and zero ADX.");
   assert(short.pressure === "unavailable" && short.adx14 == null, "Insufficient history must not publish DMI.");
-  return { passed: true, cases: 6, up, down, flat, short };
+
+  // Movement classification uses the same displayed precision and compares current ADX to 3 ADX readings earlier.
+  assert(classifyAdxMovement(22.35, 21.10) === "rising", "ADX increase must classify as rising.");
+  assert(classifyAdxMovement(18.20, 19.40) === "falling", "ADX decrease must classify as falling.");
+  assert(classifyAdxMovement(20.004, 20.003) === "unchanged", "Sub-cent changes must classify as unchanged at displayed precision.");
+  assert(up.adxMovement !== "unavailable" && up.adxChange3 != null, "Sufficient history must produce a 3-bar ADX movement reading.");
+  return { passed: true, cases: 10, up, down, flat, short, movementChecks: ["rising", "falling", "unchanged", "three-bar availability"] };
 }
