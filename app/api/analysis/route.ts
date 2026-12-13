@@ -6,6 +6,7 @@ import { ANALYSIS_SOURCE_POLICY, analysisSourceNote } from "../../../lib/analysi
 import { classifyMarketRegime } from "../../../lib/market-regime";
 import { calculateDmi } from "../../../lib/trend-quality";
 import { calculateRegimePersistence } from "../../../lib/regime-persistence";
+import { calculateRegimeTransition } from "../../../lib/regime-transition";
 
 type BiquoteTick = { symbol?: string; mid?: number; bid?: number; ask?: number; dayDiffPercent?: number; timestamp?: string; stale?: boolean; marketState?: string; quoteAgeSeconds?: number };
 type CandleResponse = { bars?: Array<Record<string, unknown>>; message?: string; nextCursor?: string; next_cursor?: string };
@@ -55,6 +56,7 @@ function analyzeWithHistory(candles: TechnicalCandle[]) {
     ...analyzeVerified(sorted),
     regime: classifyMarketRegime(sorted),
     regimePersistence: calculateRegimePersistence(sorted),
+    regimeTransition: calculateRegimeTransition(sorted),
     trendQuality: calculateDmi(sorted),
     historyWindow: {
       firstClosedCandleAt: sorted[0]?.t ?? null,
