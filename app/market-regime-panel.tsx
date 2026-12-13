@@ -37,5 +37,5 @@ export function MarketRegimePanel({ gold, silver, timeframe }: { gold?: MarketRe
       <MarketRegimeCard title={`GOLD · ${timeframe}`} regime={gold}/>
       <MarketRegimeCard title={`SILVER · ${timeframe}`} regime={silver}/>
     </div>
-  </section>;
+  </div>;
 }
