@@ -4,6 +4,7 @@ import type { TechnicalCandle } from "../../../lib/technical";
 import { normalizeMasterCandles } from "../../../lib/market-data/master-ohlc";
 import { ANALYSIS_SOURCE_POLICY, analysisSourceNote } from "../../../lib/analysis-source-policy";
 import { classifyMarketRegime } from "../../../lib/market-regime";
+import { calculateDmi } from "../../../lib/trend-quality";
 
 type BiquoteTick = { symbol?: string; mid?: number; bid?: number; ask?: number; dayDiffPercent?: number; timestamp?: string; stale?: boolean; marketState?: string; quoteAgeSeconds?: number };
 type CandleResponse = { bars?: Array<Record<string, unknown>>; message?: string; nextCursor?: string; next_cursor?: string };
@@ -52,6 +53,7 @@ function analyzeWithHistory(candles: TechnicalCandle[]) {
   return {
     ...analyzeVerified(sorted),
     regime: classifyMarketRegime(sorted),
+    trendQuality: calculateDmi(sorted),
     historyWindow: {
       firstClosedCandleAt: sorted[0]?.t ?? null,
       lastClosedCandleAt: sorted.at(-1)?.t ?? null,
