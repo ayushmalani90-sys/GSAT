@@ -31,7 +31,7 @@ export function MarketRegimeCard({ title, regime }: { title: string; regime?: Ma
 }
 
 export function MarketRegimePanel({ gold, silver, timeframe }: { gold?: MarketRegime; silver?: MarketRegime; timeframe: string }) {
-  return <section className="gsat-section">
+  return <div className="gsat-regime-section">
     <div className="gsat-section-heading"><div><div className="gsat-kicker">PHASE 1 · MARKET REGIME ENGINE</div><h2>Market State</h2></div><div className="gsat-card-subtitle">Gold and silver classified independently · {timeframe}</div></div>
     <div className="gsat-regime-grid">
       <MarketRegimeCard title={`GOLD · ${timeframe}`} regime={gold}/>
