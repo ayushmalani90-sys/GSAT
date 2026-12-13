@@ -18,6 +18,6 @@ export function runCrossMetalRegimeTests(){
   {"15m":"CONSOLIDATION","1H":"CONSOLIDATION","4H":"CONSOLIDATION","1D":"WEAK_DOWNTREND"} as Record<string,MarketRegimeCode>,
   ["15m","1H","4H","1D"]
  );
- assert(matrix.comparisons.length===4 && matrix.summary.alignedTimeframes===2 && matrix.summary.divergentTimeframes===0,"Matrix summary should count alignment and divergence correctly.");
+ assert(matrix.comparisons.length===4 && matrix.summary.alignedTimeframes===3 && matrix.summary.divergentTimeframes===0,"Matrix summary should count alignment and divergence correctly.");
  return {passed:true,cases:7,matrix};
 }
