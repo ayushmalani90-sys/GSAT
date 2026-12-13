@@ -7,6 +7,7 @@ import { classifyMarketRegime } from "../../../lib/market-regime";
 import { calculateDmi } from "../../../lib/trend-quality";
 import { calculateRegimePersistence } from "../../../lib/regime-persistence";
 import { calculateRegimeTransition } from "../../../lib/regime-transition";
+import { calculateMtfRegimeAlignment } from "../../../lib/mtf-regime-alignment";
 
 type BiquoteTick = { symbol?: string; mid?: number; bid?: number; ask?: number; dayDiffPercent?: number; timestamp?: string; stale?: boolean; marketState?: string; quoteAgeSeconds?: number };
 type CandleResponse = { bars?: Array<Record<string, unknown>>; message?: string; nextCursor?: string; next_cursor?: string };
@@ -98,6 +99,10 @@ export async function GET(request: Request) {
       history: { goldSamples: goldCandles.length, silverSamples: silverCandles.length, requestedLimit: MAX_CANDLES, documentedProviderRollingWindow: PROVIDER_ROLLING_WINDOW[timeframe], goldWindow: gold.historyWindow, silverWindow: silver.historyWindow },
       gold: { intraday: gold }, silver: { intraday: silver },
       mtf: { gold: goldMtf, silver: silverMtf },
+      mtfRegimeAlignment: {
+        gold: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, goldMtf[tf].regime.code]))),
+        silver: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, silverMtf[tf].regime.code]))),
+      },
       methodology: {
         note: analysisSourceNote(),
         indicators: "EMA 20/50/200 use close prices with SMA-seeded EMA recursion; RSI 14 uses Wilder RMA of gains/losses; MACD uses EMA 12/26 and EMA 9 signal; ATR 14 uses True Range smoothed with Wilder RMA.",
