@@ -9,6 +9,7 @@ import { calculateRegimePersistence } from "../../../lib/regime-persistence";
 import { calculateRegimeTransition } from "../../../lib/regime-transition";
 import { calculateMtfRegimeAlignment } from "../../../lib/mtf-regime-alignment";
 import { calculateRegimeStability } from "../../../lib/regime-stability";
+import { buildCrossMetalRegimeMatrix } from "../../../lib/cross-metal-regime";
 
 type BiquoteTick = { symbol?: string; mid?: number; bid?: number; ask?: number; dayDiffPercent?: number; timestamp?: string; stale?: boolean; marketState?: string; quoteAgeSeconds?: number };
 type CandleResponse = { bars?: Array<Record<string, unknown>>; message?: string; nextCursor?: string; next_cursor?: string };
@@ -101,6 +102,11 @@ export async function GET(request: Request) {
       history: { goldSamples: goldCandles.length, silverSamples: silverCandles.length, requestedLimit: MAX_CANDLES, documentedProviderRollingWindow: PROVIDER_ROLLING_WINDOW[timeframe], goldWindow: gold.historyWindow, silverWindow: silver.historyWindow },
       gold: { intraday: gold }, silver: { intraday: silver },
       mtf: { gold: goldMtf, silver: silverMtf },
+      crossMetalRegime: buildCrossMetalRegimeMatrix(
+        Object.fromEntries(TIMEFRAMES.map(tf => [tf, goldMtf[tf].regime.code])),
+        Object.fromEntries(TIMEFRAMES.map(tf => [tf, silverMtf[tf].regime.code])),
+        [...TIMEFRAMES],
+      ),
       mtfRegimeAlignment: {
         gold: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, goldMtf[tf].regime.code]))),
         silver: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, silverMtf[tf].regime.code]))),
