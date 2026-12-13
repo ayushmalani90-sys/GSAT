@@ -10,6 +10,7 @@ import { calculateRegimeTransition } from "../../../lib/regime-transition";
 import { calculateMtfRegimeAlignment } from "../../../lib/mtf-regime-alignment";
 import { calculateRegimeStability } from "../../../lib/regime-stability";
 import { buildCrossMetalRegimeMatrix } from "../../../lib/cross-metal-regime";
+import { calculateRegimeHistory } from "../../../lib/regime-history";
 
 type BiquoteTick = { symbol?: string; mid?: number; bid?: number; ask?: number; dayDiffPercent?: number; timestamp?: string; stale?: boolean; marketState?: string; quoteAgeSeconds?: number };
 type CandleResponse = { bars?: Array<Record<string, unknown>>; message?: string; nextCursor?: string; next_cursor?: string };
@@ -61,6 +62,7 @@ function analyzeWithHistory(candles: TechnicalCandle[]) {
     regimePersistence: calculateRegimePersistence(sorted),
     regimeTransition: calculateRegimeTransition(sorted),
     regimeStability: calculateRegimeStability(sorted),
+    regimeHistory: calculateRegimeHistory(sorted),
     trendQuality: calculateDmi(sorted),
     historyWindow: {
       firstClosedCandleAt: sorted[0]?.t ?? null,
