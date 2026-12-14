@@ -37,14 +37,11 @@ function trueRange(candle: TechnicalCandle, previousClose?: number): number {
 }
 
 function atrAt(candles: TechnicalCandle[], index: number, period = 14): number | null {
-  const start = Math.max(0, index - period + 1);
-  const ranges: number[] = [];
-  for (let i = start; i <= index; i += 1) {
-    const range = trueRange(candles[i], i > 0 ? candles[i - 1].c : undefined);
-    if (Number.isFinite(range)) ranges.push(range);
-  }
-  if (ranges.length < period || !(ranges.reduce((a, b) => a + b, 0) > 0)) return null;
-  return ranges.reduce((a, b) => a + b, 0) / ranges.length;
+  if (index < period - 1) return null;
+  const ranges = candles.slice(0, index + 1).map((c, i) => trueRange(c, i > 0 ? candles[i - 1].c : undefined));
+  let value = ranges.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  for (let i = period; i <= index; i += 1) value = ((period - 1) * value + ranges[i]) / period;
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 function median(values: number[]): number | null {
@@ -80,7 +77,10 @@ export function calculateRegimeTransitionQuality(input: TechnicalCandle[]): Regi
   const events: Array<{ index: number; direction: Direction }> = [];
   for (let i = 1; i < codes.length; i += 1) {
     const previous = codes[i - 1], current = codes[i];
-    if (previous === current || !validCode(current)) continue;
+    if (!validCode(current)) continue;
+    const previousDirection = UP.has(previous) ? "up" : DOWN.has(previous) ? "down" : null;
+    const currentDirection = UP.has(current) ? "up" : DOWN.has(current) ? "down" : null;
+    if (previousDirection === currentDirection) continue;
     events.push({ index: i + MIN_CLASSIFICATION_CANDLES - 1, direction: UP.has(current) ? "up" : "down" });
   }
 
