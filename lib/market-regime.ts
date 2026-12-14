@@ -98,10 +98,7 @@ function atrSeries(candles: TechnicalCandle[], period = 14): Array<number | null
   return output;
 }
 
-export function classifyMarketRegime(input: TechnicalCandle[]): MarketRegime {
-  const candles = [...input]
-    .filter(c => [c.o, c.h, c.l, c.c].every(Number.isFinite) && c.h >= c.l)
-    .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+function classifySortedMarketRegime(candles: TechnicalCandle[]): MarketRegime {
   const unavailable = (explanation: string): MarketRegime => ({
     code: "INSUFFICIENT_DATA", label: "Insufficient data", direction: "neutral", strength: "unavailable",
     confidence: null, evidenceCoverage: 0, adx14: null, efficiencyRatio20: null,
@@ -181,4 +178,32 @@ export function classifyMarketRegime(input: TechnicalCandle[]): MarketRegime {
     explanation,
     limitations: "Confidence is a rule-coverage/strength score, not a probability or forecast. ADX measures trend strength, not direction. The classifier uses completed BiQuote candles only and must be backtested before relying on it.",
   };
+}
+
+export const REGIME_CLASSIFIER_LOOKBACK = 1000;
+
+function prepareRegimeCandles(input: TechnicalCandle[]): TechnicalCandle[] {
+  return [...input]
+    .filter(c => [c.o, c.h, c.l, c.c].every(Number.isFinite) && c.h >= c.l && Number.isFinite(Date.parse(c.t)))
+    .sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+}
+
+export function classifyMarketRegime(input: TechnicalCandle[]): MarketRegime {
+  const candles = prepareRegimeCandles(input).slice(-REGIME_CLASSIFIER_LOOKBACK);
+  return classifySortedMarketRegime(candles);
+}
+
+/**
+ * Classifies every candle prefix using the same bounded lookback as the live classifier.
+ * This keeps historical regime calculations linear in candle count rather than repeatedly
+ * reprocessing the entire history for every prefix.
+ */
+export function classifyMarketRegimeSeries(input: TechnicalCandle[]): { candles: TechnicalCandle[]; codes: MarketRegimeCode[] } {
+  const candles = prepareRegimeCandles(input);
+  const codes: MarketRegimeCode[] = Array(candles.length).fill("INSUFFICIENT_DATA");
+  for (let end = 60; end <= candles.length; end += 1) {
+    const start = Math.max(0, end - REGIME_CLASSIFIER_LOOKBACK);
+    codes[end - 1] = classifySortedMarketRegime(candles.slice(start, end)).code;
+  }
+  return { candles, codes };
 }
