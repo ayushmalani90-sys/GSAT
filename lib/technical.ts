@@ -22,7 +22,6 @@ export type TechnicalAnalysis = {
   volumeProfile: { poc: number | null; highVolumeNodes: number[]; lowVolumeNodes: number[]; interpretation: string };
   patterns: Array<{ name: string; direction: "Bullish" | "Bearish" | "Neutral"; confidence: number; description: string }>;
   confluence: {
-    score: number;
     direction: "Bearish" | "Neutral" | "Bullish";
     strength: number;
     /** @deprecated Alias of strength; retained for existing API consumers during migration. */
@@ -170,7 +169,7 @@ function calculateConfluence(args: {
   const ema = [args.ema20, args.ema50, args.ema200]
     .filter((v): v is number => args.price != null && v != null)
     .map(v => args.price! > v ? 1 : args.price! < v ? -1 : 0);
-  components.push({ name: "EMA structure", weight: 25 * ema.length / 3, score: ema.length ? ema.reduce((a,b)=>a+b,0) / ema.length * 100 : null, contribution: 0 });
+  components.push({ name: "EMA structure", weight: 25 * ema.length / 3, score: ema.length ? ema.reduce<number>((a,b)=>a+b,0) / ema.length * 100 : null, contribution: 0 });
   components.push({ name: "RSI", weight: 15, score: args.rsi14 == null ? null : Math.max(-1, Math.min(1, (args.rsi14 - 50) / 20)) * 100, contribution: 0 });
   components.push({ name: "MACD", weight: 20, score: args.macdHistogram == null ? null : args.macdHistogram > 0 ? 100 : args.macdHistogram < 0 ? -100 : 0, contribution: 0 });
   const pWeight = args.patterns.reduce((s,p)=>s+p.confidence,0);
