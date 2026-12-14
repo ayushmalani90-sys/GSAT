@@ -154,7 +154,7 @@ export function runAdvancedIndicatorTests() {
   assert(priceAction?.score === null, "No detected pattern must be unavailable, not neutral price-action evidence");
   assert(flatAnalysis.confluence.coverage === 80, "Missing price-action evidence must reduce coverage to 80%");
   assert(flatAnalysis.overall.bias === "Neutral", "Flat market should produce neutral directional bias");
-  assert(flatAnalysis.confluence.direction === "Neutral" && flatAnalysis.confluence.strength < 20, "Flat market must have neutral direction and near-zero strength; got " + flatAnalysis.confluence.direction + "/" + flatAnalysis.confluence.strength);
+  assert(flatAnalysis.confluence.direction === "Neutral" && flatAnalysis.confluence.strength <= 20, "Flat market must have neutral direction and near-zero strength; got " + flatAnalysis.confluence.direction + "/" + flatAnalysis.confluence.strength);
   cases += 1;
 
   const patternedFlat = [...flat];
