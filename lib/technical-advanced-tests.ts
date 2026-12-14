@@ -133,8 +133,19 @@ export function runAdvancedIndicatorTests() {
   const flat = Array.from({ length: 240 }, (_, i) => candle(i, 100, 101, 99, 100));
   const flatAnalysis = analyzeVerified(flat);
   const priceAction = flatAnalysis.confluence.components.find(component => component.name === "Price action");
-  assert(priceAction?.score === 50, "No detected pattern was not treated as neutral price-action evidence");
+  assert(priceAction?.score === null, "No detected pattern must be unavailable, not neutral price-action evidence");
+  assert(flatAnalysis.confluence.coverage === 80, "Missing price-action evidence must reduce coverage to 80%");
   assert(flatAnalysis.overall.bias === "Mixed", "Flat market should not produce a directional overall bias");
+  cases += 1;
+
+  const patternedFlat = [...flat];
+  patternedFlat[238] = candle(238, 100.2, 100.25, 99.95, 100);
+  patternedFlat[239] = candle(239, 99.9, 100.35, 99.85, 100.3);
+  const patternedAnalysis = analyzeVerified(patternedFlat);
+  const patternedPriceAction = patternedAnalysis.confluence.components.find(component => component.name === "Price action");
+  assert(patternedAnalysis.patterns.some(pattern => pattern.name === "Bullish Engulfing"), "Confirmed bullish engulfing should be detected in the confluence fixture");
+  assert(patternedPriceAction?.score != null, "Detected pattern should contribute a quality score");
+  assert(patternedAnalysis.confluence.coverage === 100, "Coverage should be 100% when all weighted components are available");
   cases += 1;
 
   return {
