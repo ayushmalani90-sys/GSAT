@@ -130,12 +130,31 @@ export function runAdvancedIndicatorTests() {
   assert(narrowAnalysis.confluence.score === wideAnalysis.confluence.score, "ATR-only change altered directional confluence");
   cases += 1;
 
+  const bearishTrend = Array.from({ length: 240 }, (_, i) => {
+    const close = 200 - i * 0.3 + Math.sin(i / 7) * 0.4;
+    return candle(i, close + 0.05, close + 0.3, close - 0.3, close);
+  });
+  const bearishAnalysis = analyzeVerified(bearishTrend);
+  assert(bearishAnalysis.confluence.direction === "Bearish", "Bearish evidence must be labeled Bearish");
+  assert(bearishAnalysis.confluence.strength >= 75, "Strong bearish agreement must produce high strength, not zero");
+  assert(bearishAnalysis.confluence.score === bearishAnalysis.confluence.strength, "Legacy score alias must equal confluence strength");
+
+  const bullishTrend = Array.from({ length: 240 }, (_, i) => {
+    const close = 100 + i * 0.3 + Math.sin(i / 7) * 0.4;
+    return candle(i, close - 0.05, close + 0.3, close - 0.3, close);
+  });
+  const bullishAnalysis = analyzeVerified(bullishTrend);
+  assert(bullishAnalysis.confluence.direction === "Bullish", "Bullish evidence must be labeled Bullish");
+  assert(bullishAnalysis.confluence.strength >= 75, "Strong bullish agreement must produce high strength");
+  cases += 1;
+
   const flat = Array.from({ length: 240 }, (_, i) => candle(i, 100, 101, 99, 100));
   const flatAnalysis = analyzeVerified(flat);
   const priceAction = flatAnalysis.confluence.components.find(component => component.name === "Price action");
   assert(priceAction?.score === null, "No detected pattern must be unavailable, not neutral price-action evidence");
   assert(flatAnalysis.confluence.coverage === 80, "Missing price-action evidence must reduce coverage to 80%");
-  assert(flatAnalysis.overall.bias === "Mixed", "Flat market should not produce a directional overall bias");
+  assert(flatAnalysis.overall.bias === "Neutral", "Flat market should produce neutral directional bias");
+  assert(flatAnalysis.confluence.direction === "Neutral" && flatAnalysis.confluence.strength === 0, "Flat market must have neutral direction and zero directional strength");
   cases += 1;
 
   const patternedFlat = [...flat];
