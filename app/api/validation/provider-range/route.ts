@@ -8,6 +8,8 @@ const CASES = [
   { symbol: "XAGUSD", interval: "15m", from: "2026-11-10T00:00:00Z", to: "2026-11-11T00:00:00Z" },
   { symbol: "XAUUSD", interval: "1d", from: "2025-12-09T00:00:00Z", to: "2025-12-16T00:00:00Z" },
   { symbol: "XAGUSD", interval: "1d", from: "2025-12-09T00:00:00Z", to: "2025-12-16T00:00:00Z" },
+  { symbol: "XAUUSD", interval: "1d", from: "2025-03-01T00:00:00Z", to: "2025-03-08T00:00:00Z" },
+  { symbol: "XAGUSD", interval: "1d", from: "2025-03-01T00:00:00Z", to: "2025-03-08T00:00:00Z" },
 ] as const;
 
 type ProviderPayload = {
