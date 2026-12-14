@@ -12,6 +12,7 @@ import type { CrossMetalRegime } from "../lib/cross-metal-regime";
 import { RegimeHistoryPanel } from "./regime-history-panel";
 import { RegimeTransitionQualityPanel } from "./regime-transition-quality-panel";
 import type { RegimeHistoryStats } from "../lib/regime-history";
+import type { RegimeTransitionQuality } from "../lib/regime-transition-quality";
 import type { DmiResult } from "../lib/trend-quality";
 import type { MarketRegime } from "../lib/market-regime";
 import type { RegimePersistence } from "../lib/regime-persistence";
@@ -33,7 +34,7 @@ type Analysis = {
   patterns?: { name: string; direction: "Bullish" | "Bearish" | "Neutral"; confidence: number; description: string }[];
   confluence?: { score: number; label: string; coverage: number; components: { name: string; weight: number; score: number | null; contribution: number }[]; interpretation: string };
   overall?: { bias: string; summary: string };
-  historyWindow?: { firstClosedCandleAt: string | null; lastClosedCandleAt: string | null; sampleCount: number; ema200Ready: boolean }; regime?: MarketRegime; regimePersistence?: RegimePersistence; regimeTransition?: RegimeTransition; regimeStability?: RegimeStability; regimeHistory?: RegimeHistoryStats; trendQuality?: DmiResult;
+  historyWindow?: { firstClosedCandleAt: string | null; lastClosedCandleAt: string | null; sampleCount: number; ema200Ready: boolean }; regime?: MarketRegime; regimePersistence?: RegimePersistence; regimeTransition?: RegimeTransition; regimeStability?: RegimeStability; regimeHistory?: RegimeHistoryStats; regimeTransitionQuality?: RegimeTransitionQuality; trendQuality?: DmiResult;
 };
 type AnalysisResponse = { source?: string; generatedAt?: string; timeframe?: string; gold: { intraday: Analysis }; silver: { intraday: Analysis }; methodology?: { note?: string; dataQuality?: string }; mtf?: { gold: Record<string, Analysis>; silver: Record<string, Analysis> }; mtfRegimeAlignment?: { gold: MtfRegimeAlignment; silver: MtfRegimeAlignment }; crossMetalRegime?: { comparisons: CrossMetalRegime[]; limitation: string } };
 const money=(v:number|null)=>v!=null&&Number.isFinite(v)?v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"--";
