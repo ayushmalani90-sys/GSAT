@@ -397,7 +397,7 @@ export function analyzeVerified(candles: TechnicalCandle[]): TechnicalAnalysis {
     macdHistogram: base.momentum.macdHistogram,
     patterns,
   });
-  const bias = confluence.coverage < 60 ? "Mixed" : confluence.score >= 60 ? "Bullish" : confluence.score <= 40 ? "Bearish" : "Mixed";
+  const bias = confluence.coverage < 60 ? "Mixed" : confluence.direction;
   return {
     ...base,
     supportResistance,
