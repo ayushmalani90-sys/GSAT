@@ -1,5 +1,5 @@
 import type { TechnicalCandle } from "./technical";
-import { classifyMarketRegime, type MarketRegimeCode } from "./market-regime";
+import { classifyMarketRegimeSeries, type MarketRegimeCode } from "./market-regime";
 
 const VALID = new Set<MarketRegimeCode>(["STRONG_UPTREND","WEAK_UPTREND","CONSOLIDATION","WEAK_DOWNTREND","STRONG_DOWNTREND","TRANSITION"]);
 type RegimeGroup = "uptrend" | "downtrend" | "consolidation" | "transition";
@@ -39,9 +39,8 @@ function atrSeries(candles:TechnicalCandle[]):number[] {
 function emptyBucket():Bucket{return {samples:0,averageAtrPct:null,averageDuration:null,maxDuration:0};}
 
 export function calculateMarketBehaviour(input:TechnicalCandle[]):MarketBehaviour {
- const candles=[...input].filter(c=>[c.o,c.h,c.l,c.c].every(Number.isFinite)&&c.o>0&&c.c>0&&c.h>=Math.max(c.o,c.c)&&c.l<=Math.min(c.o,c.c)&&Number.isFinite(Date.parse(c.t))).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
- const codes:Array<MarketRegimeCode|null>=Array(candles.length).fill(null);
- for(let end=60;end<=candles.length;end++) codes[end-1]=classifyMarketRegime(candles.slice(0,end)).code;
+ const validCandles=[...input].filter(c=>[c.o,c.h,c.l,c.c].every(Number.isFinite)&&c.o>0&&c.c>0&&c.h>=Math.max(c.o,c.c)&&c.l<=Math.min(c.o,c.c)&&Number.isFinite(Date.parse(c.t))).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
+ const { candles, codes } = classifyMarketRegimeSeries(validCandles);
  const atr=atrSeries(candles), groups:RegimeGroup[]=["uptrend","downtrend","consolidation","transition"];
  const frequency=Object.fromEntries(groups.map(g=>[g,{candles:0,percentage:null}])) as MarketBehaviour["regimeFrequency"];
  const duration=Object.fromEntries(groups.map(g=>[g,{episodes:0,averageCandles:null,maximumCandles:0}])) as MarketBehaviour["regimeDuration"];
