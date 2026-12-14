@@ -30,7 +30,8 @@ function atrSeries(candles:TechnicalCandle[]):number[] {
  for(let i=0;i<candles.length;i++){
   const p=candles[i-1]?.c;
   const tr=p==null?candles[i].h-candles[i].l:Math.max(candles[i].h-candles[i].l,Math.abs(candles[i].h-p),Math.abs(candles[i].l-p));
-  if(i<13){atr+=tr;out.push(Number.NaN);if(i===12){atr/=14;out[i]=atr;}}
+  if(i<13){atr+=tr;out.push(Number.NaN);}
+  else if(i===13){atr=(atr+tr)/14;out.push(atr);}
   else {atr=((13*atr)+tr)/14;out.push(atr);}
  }
  return out;
