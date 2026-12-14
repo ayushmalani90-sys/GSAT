@@ -9,6 +9,7 @@ function MetalCard({ title, value }: { title: string; value?: RegimeTransitionQu
   return <article className="gsat-regime-card">
     <div className="gsat-regime-head"><div><div className="gsat-kicker">{title}</div><div className="gsat-card-subtitle">{value.directionalTransitions} directional changes · {value.classifiedCandles} classified candles</div></div></div>
     <div className="gsat-section-label">HISTORICAL FOLLOW-THROUGH</div>
+    <div className="gsat-regime-disclaimer">SMALL SAMPLE WARNING: current rolling BiQuote history produces fewer than 30 observations per horizon. Percentages are unstable and must not be treated as a proven edge or forecast.</div>
     <div className="gsat-inline-row"><strong>Horizon</strong><strong>Samples · Positive · Avg return</strong></div>
     {value.horizons.map(item => <div className="gsat-inline-row" key={item.horizon}>
       <span>{item.horizon} candles</span>
