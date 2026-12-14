@@ -347,53 +347,32 @@ export function verifiedPatterns(candles: TechnicalCandle[]) {
 }
 
 function calculateVerifiedConfluence(args: {
-  price: number | null;
-  ema20: number | null;
-  ema50: number | null;
-  ema200: number | null;
-  rsi14: number | null;
-  macdHistogram: number | null;
-  patterns: ReturnType<typeof verifiedPatterns>;
+  price: number | null; ema20: number | null; ema50: number | null; ema200: number | null;
+  rsi14: number | null; macdHistogram: number | null; patterns: ReturnType<typeof verifiedPatterns>;
 }): TechnicalAnalysis["confluence"] {
   const components: TechnicalAnalysis["confluence"]["components"] = [];
-  const emaScores = [args.ema20, args.ema50, args.ema200]
-    .filter((value): value is number => args.price != null && value != null)
-    .map(value => args.price! > value ? 100 : args.price! < value ? 0 : 50);
-  const emaWeight = 25 * emaScores.length / 3;
-  components.push({ name: "EMA structure", weight: emaWeight, score: emaScores.length ? emaScores.reduce<number>((sum, value) => sum + value, 0) / emaScores.length : null, contribution: 0 });
-  components.push({ name: "RSI", weight: 15, score: args.rsi14 == null ? null : args.rsi14 > 70 || args.rsi14 < 30 ? 50 : args.rsi14 > 50 ? 100 : args.rsi14 < 50 ? 0 : 50, contribution: 0 });
-  components.push({ name: "MACD", weight: 20, score: args.macdHistogram == null ? null : args.macdHistogram > 0 ? 100 : args.macdHistogram < 0 ? 0 : 50, contribution: 0 });
-
-  const patternScore = args.patterns.length
-    ? args.patterns.reduce((sum, pattern) => sum + (pattern.direction === "Bullish" ? 100 : pattern.direction === "Bearish" ? 0 : 50) * pattern.confidence, 0) /
-      args.patterns.reduce((sum, pattern) => sum + pattern.confidence, 0)
-    : null;
-  components.push({ name: "Price action", weight: 15, score: patternScore, contribution: 0 });
-
-  // S/R, Fibonacci and Volume Profile are deliberately not assigned directional
-  // weight from proximity alone. They remain context until a validated reaction,
-  // breakout/retest or value-area acceptance model exists.
-  components.push({ name: "Support / resistance context (not directionally scored)", weight: 0, score: null, contribution: 0 });
-
-  const scoringBaseWeight = 75; // EMA 25 + RSI 15 + MACD 20 + price action 15.
-  const usable = components.filter(component => component.score != null && component.weight > 0);
-  const weightSum = usable.reduce((sum, component) => sum + component.weight, 0);
-  const weightedSum = usable.reduce((sum, component) => sum + (component.score ?? 0) * component.weight, 0);
-  const score = weightSum > 0 ? Math.round(weightedSum / weightSum) : 50;
-  const coverage = Math.round(weightSum / scoringBaseWeight * 100);
-  for (const component of components) {
-    component.contribution = component.score == null || weightSum === 0
-      ? 0
-      : Number(((component.score * component.weight) / weightSum).toFixed(2));
-  }
-  const label = score >= 80 ? "Very Bullish" : score >= 60 ? "Bullish" : score <= 20 ? "Very Bearish" : score <= 40 ? "Bearish" : "Neutral";
+  const emaValues = [args.ema20,args.ema50,args.ema200]
+    .filter((v): v is number => args.price != null && v != null)
+    .map(v => args.price! > v ? 1 : args.price! < v ? -1 : 0);
+  components.push({name:"EMA structure",weight:25*emaValues.length/3,score:emaValues.length?emaValues.reduce((s,v)=>s+v,0)/emaValues.length*100:null,contribution:0});
+  components.push({name:"RSI",weight:15,score:args.rsi14==null?null:clamp((args.rsi14-50)/20,-1,1)*100,contribution:0});
+  components.push({name:"MACD",weight:20,score:args.macdHistogram==null?null:args.macdHistogram>0?100:args.macdHistogram<0?-100:0,contribution:0});
+  const patternWeight=args.patterns.reduce((s,p)=>s+p.confidence,0);
+  const patternScore=patternWeight?args.patterns.reduce((s,p)=>s+(p.direction==="Bullish"?1:p.direction==="Bearish"?-1:0)*p.confidence,0)/patternWeight*100:null;
+  components.push({name:"Price action",weight:15,score:patternScore,contribution:0});
+  // S/R, Fibonacci and Volume Profile remain contextual, not directional evidence.
+  components.push({name:"Support / resistance context (not directionally scored)",weight:0,score:null,contribution:0});
+  const scoringBaseWeight=75;
+  const usable=components.filter(c=>c.score!=null&&c.weight>0);
+  const weightSum=usable.reduce((s,c)=>s+c.weight,0);
+  const weightedMean=weightSum?usable.reduce((s,c)=>s+(c.score??0)/100*c.weight,0)/weightSum:0;
+  const direction: "Bearish"|"Neutral"|"Bullish"=weightedMean>=0.2?"Bullish":weightedMean<=-0.2?"Bearish":"Neutral";
+  const strength=Math.round(Math.abs(weightedMean)*100);
+  const coverage=Math.round(weightSum/scoringBaseWeight*100);
+  for(const c of components)c.contribution=c.score==null||!weightSum?0:Number(((c.score/100*c.weight/weightSum)*100).toFixed(2));
   return {
-    score,
-    label,
-    coverage,
-    components,
-    interpretation: "Directional confluence is " + score + "/100 (" + label + ") with " + coverage +
-      "% evidence coverage. EMA weight is reduced when one or more EMA periods are unavailable. ATR is volatility only; S/R proximity, Fibonacci location and Volume Profile location are not treated as directional signals.",
+    score:strength,strength,direction,label:direction,coverage,components,
+    interpretation:"Directional bias: "+direction+". Confluence strength: "+strength+"/100, measuring net weighted agreement among available directional indicators. Evidence coverage: "+coverage+"%. EMA weight is reduced when periods are unavailable. ATR is volatility only; S/R, Fibonacci and Volume Profile remain contextual and are not assigned directional weight.",
   };
 }
 
