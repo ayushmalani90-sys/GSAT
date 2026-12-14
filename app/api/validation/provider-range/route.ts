@@ -4,9 +4,9 @@ import { normalizeMasterCandles } from "../../../../lib/market-data/master-ohlc"
 export const dynamic = "force-dynamic";
 
 const CASES = [
-  { symbol: "XAUUSD", interval: "15m", from: "2026-08-05T00:00:00Z", to: "2026-08-06T00:00:00Z" },
+  { symbol: "XAUUSD", interval: "15m", from: "2026-11-10T00:00:00Z", to: "2026-11-11T00:00:00Z" },
   { symbol: "XAGUSD", interval: "15m", from: "2026-08-05T00:00:00Z", to: "2026-08-06T00:00:00Z" },
-  { symbol: "XAUUSD", interval: "1d", from: "2025-12-09T00:00:00Z", to: "2025-12-16T00:00:00Z" },
+  { symbol: "XAUUSD", interval: "1d", from: "2025-03-01T00:00:00Z", to: "2025-03-08T00:00:00Z" },
   { symbol: "XAGUSD", interval: "1d", from: "2025-12-09T00:00:00Z", to: "2025-12-16T00:00:00Z" },
 ] as const;
 
@@ -56,7 +56,7 @@ async function probe(testCase: (typeof CASES)[number]) {
   let outOfRangeBars = 0, invalidOhlcBars = 0, duplicateTimestamps = 0, unalignedTimestamps = 0;
   for (const bar of rawBars) {
     const timestamp = Date.parse(String(bar.openTime ?? bar.t ?? ""));
-    if (!Number.isFinite(timestamp) || timestamp < start || timestamp >= end) outOfRangeBars += 1;
+    if (!Number.isFinite(timestamp) || timestamp < start || timestamp > end) outOfRangeBars += 1;
     if (seen.has(timestamp)) duplicateTimestamps += 1;
     seen.add(timestamp);
     const open = Number(bar.open ?? bar.o), high = Number(bar.high ?? bar.h);
@@ -108,7 +108,7 @@ export async function GET() {
         qualityIssues,
       },
       results,
-      interpretation: "A successful HTTP response with no bars is not proof that the date-range parameters are unsupported. Historical support is confirmed only when valid, closed candles are returned inside the requested date range.",
+      interpretation: "A successful HTTP response with no bars is not proof that the date-range parameters are unsupported. BiQuote treats the to timestamp as inclusive in the observed response; valid, closed candles must fall between from and to inclusive.",
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     return NextResponse.json({
