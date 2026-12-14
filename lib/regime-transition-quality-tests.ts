@@ -1,4 +1,4 @@
-import { calculateRegimeTransitionQuality, summarizeTransitionOutcomes } from "./regime-transition-quality";
+import { calculateRegimeTransitionQuality, isNewDirectionalRegime, summarizeTransitionOutcomes } from "./regime-transition-quality";
 import type { TechnicalCandle } from "./technical";
 
 function assert(ok: boolean, message: string) {
@@ -17,6 +17,10 @@ export function runRegimeTransitionQualityTests() {
   assert(summary.medianDirectionalReturnPct === 0.8, "Median directional return should be exact.");
   assert(summary.averageAtrMultiple === 0.267, "Average ATR multiple should be normalized and rounded.");
 
+  assert(!isNewDirectionalRegime("WEAK_UPTREND", "STRONG_UPTREND"), "A same-direction strength-tier change must not count as a new directional transition.");
+  assert(isNewDirectionalRegime("STRONG_UPTREND", "WEAK_DOWNTREND"), "A bullish-to-bearish direction reversal must count as a transition.");
+  assert(isNewDirectionalRegime("CONSOLIDATION", "WEAK_UPTREND"), "A neutral-to-bullish directional change must count as a transition.");
+
   const empty = summarizeTransitionOutcomes(10, []);
   assert(empty.sampleCount === 0 && empty.positiveRatePct === null && empty.averageAtrMultiple === null, "Empty samples must not be presented as zero-percent quality.");
 
@@ -32,5 +36,5 @@ export function runRegimeTransitionQualityTests() {
   const filtered = calculateRegimeTransitionQuality(malformed);
   assert(filtered.sourceCandles === 40, "Invalid timestamps must be excluded before classification.");
 
-  return { passed: true, cases: 4, sample: summary, insufficient: short };
+  return { passed: true, cases: 7, sample: summary, insufficient: short };
 }
