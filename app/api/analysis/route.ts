@@ -157,14 +157,14 @@ export async function GET(request: Request) {
         [...TIMEFRAMES],
       ),
       mtfRegimeAlignment: {
-        gold: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, goldMtf[tf].regime.code]))),
-        silver: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, silverMtf[tf].regime.code]))),
+        gold: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, goldMtf.analysis[tf].regime.code]))),
+        silver: calculateMtfRegimeAlignment(Object.fromEntries(TIMEFRAMES.map(tf => [tf, silverMtf.analysis[tf].regime.code]))),
       },
       methodology: {
         note: analysisSourceNote(),
         indicators: "EMA 20/50/200 use close prices with SMA-seeded EMA recursion; RSI 14 uses Wilder RMA of gains/losses; MACD uses EMA 12/26 and EMA 9 signal; ATR 14 uses True Range smoothed with Wilder RMA.",
         advanced: "Structural zones use confirmed pivots and distance-independent strength; Fibonacci uses the latest qualifying alternating confirmed swing; Volume Profile distributes broker/tick volume across candle ranges and calculates a 70% value area; candlestick quality is geometric and not a win probability.",
-        dataQuality: "Only completed BiQuote candles are analyzed. BiQuote documents rolling OHLC windows (M15 192, H1 168, H4 180, D1 500), not an archive. Requests cannot manufacture older history; EMA200 remains unavailable on timeframes with fewer than 200 closed candles. First/last closed-candle timestamps are returned for audit. OANDA is not used for calculations.",
+        dataQuality: "Only completed BiQuote candles are analyzed. The Phase 12 preview reads the accumulated BiQuote archive from Supabase using a public read-only key and RLS-protected SELECT access; it never writes to the archive. The archive grows only from completed candles actually returned by BiQuote and retained by the collector. Provider rolling windows still limit any new historical backfill. EMA200 remains unavailable on timeframes with fewer than 200 closed candles. First/last candle timestamps and ingestion diagnostics are returned for audit. OANDA is not used for calculations.",
         regimePersistence: "Regime persistence counts consecutive completed candles with the same rule-based regime classification, recalculated on each historical prefix. It is bounded to the latest 20 candles and reports 20+ when the lookback cap is reached. It describes recent continuity, not future persistence.",
         regimeTransitionQuality: "Historical directional regime changes are evaluated at 5/10/20 completed-candle horizons using close-to-close returns and Wilder ATR normalization. Same-direction strength-tier changes are not counted as new directional transitions. Samples may overlap and are not independent; metrics exclude transaction costs and do not imply predictive probability.",
         marketBehaviour: "Phase 11 groups completed candles by the existing rule-based regime classifier, summarizes regime frequency/duration and ATR percentage by regime, counts closes outside the preceding 20-candle range and their 5-candle re-entry rate, and measures whether 1.5x ATR expansion is followed by at least a 1 ATR close-to-close move over five candles. These are retrospective, overlapping observations—not forecasts or trading signals.",
