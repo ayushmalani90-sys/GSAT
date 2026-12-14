@@ -131,7 +131,7 @@ export function runAdvancedIndicatorTests() {
   cases += 1;
 
   const bearishTrend = Array.from({ length: 240 }, (_, i) => {
-    const close = 300 - i;
+    const close = 400 - i * 0.2 - i * i * 0.002;
     return candle(i, close + 0.1, close + 0.3, close - 0.3, close);
   });
   const bearishAnalysis = analyzeVerified(bearishTrend);
@@ -140,7 +140,7 @@ export function runAdvancedIndicatorTests() {
   assert(bearishAnalysis.confluence.score === bearishAnalysis.confluence.strength, "Legacy score alias must equal confluence strength");
 
   const bullishTrend = Array.from({ length: 240 }, (_, i) => {
-    const close = 100 + i;
+    const close = 100 + i * 0.2 + i * i * 0.002;
     return candle(i, close - 0.1, close + 0.3, close - 0.3, close);
   });
   const bullishAnalysis = analyzeVerified(bullishTrend);
