@@ -354,7 +354,7 @@ function calculateVerifiedConfluence(args: {
   const emaValues = [args.ema20,args.ema50,args.ema200]
     .filter((v): v is number => args.price != null && v != null)
     .map(v => args.price! > v ? 1 : args.price! < v ? -1 : 0);
-  components.push({name:"EMA structure",weight:25*emaValues.length/3,score:emaValues.length?emaValues.reduce((s,v)=>s+v,0)/emaValues.length*100:null,contribution:0});
+  components.push({name:"EMA structure",weight:25*emaValues.length/3,score:emaValues.length?emaValues.reduce<number>((s,v)=>s+v,0)/emaValues.length*100:null,contribution:0});
   components.push({name:"RSI",weight:15,score:args.rsi14==null?null:clamp((args.rsi14-50)/20,-1,1)*100,contribution:0});
   components.push({name:"MACD",weight:20,score:args.macdHistogram==null?null:args.macdHistogram>0?100:args.macdHistogram<0?-100:0,contribution:0});
   const patternWeight=args.patterns.reduce((s,p)=>s+p.confidence,0);
