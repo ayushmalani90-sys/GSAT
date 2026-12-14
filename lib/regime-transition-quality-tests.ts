@@ -32,9 +32,16 @@ export function runRegimeTransitionQualityTests() {
   assert(short.status === "insufficient_data" && short.classifiedCandles === 0, "Fewer than 60 candles must not produce regime transition statistics.");
   assert(short.horizons.every(x => x.sampleCount === 0 && x.positiveRatePct === null), "Insufficient history must withhold outcome rates.");
 
+  const exactSixty = [...candles, ...Array.from({ length: 20 }, (_, i) => {
+    const close = 2080 + i * 2;
+    return { t: new Date(Date.UTC(2026, 0, 1, 10, (i + 40) * 15)).toISOString(), o: close - 1, h: close + 1, l: close - 2, c: close };
+  })];
+  const boundary = calculateRegimeTransitionQuality(exactSixty);
+  assert(boundary.classifiedCandles === 1, "Exactly 60 valid candles must yield one classified candle.");
+
   const malformed = [...candles, { t: "not-a-date", o: 1, h: 2, l: 0, c: 1 }];
   const filtered = calculateRegimeTransitionQuality(malformed);
   assert(filtered.sourceCandles === 40, "Invalid timestamps must be excluded before classification.");
 
-  return { passed: true, cases: 7, sample: summary, insufficient: short };
+  return { passed: true, cases: 8, sample: summary, insufficient: short, boundaryClassifications: boundary.classifiedCandles };
 }
