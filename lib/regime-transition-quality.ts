@@ -105,13 +105,12 @@ export function calculateRegimeTransitionQuality(input: TechnicalCandle[]): Regi
     }
     return summarizeTransitionOutcomes(horizon, samples);
   });
-  const classifiedCandles = codes.length;
   const directionalTransitions = events.length;
   const available = horizons.some(x => x.sampleCount > 0);
   return {
     status: available ? "available" : "insufficient_data",
     sourceCandles: candles.length,
-    classifiedCandles: Math.max(0, codes.length - MIN_CLASSIFICATION_CANDLES),
+    classifiedCandles: Math.max(0, codes.length - MIN_CLASSIFICATION_CANDLES + 1),
     directionalTransitions,
     from: candles[MIN_CLASSIFICATION_CANDLES - 1]?.t ?? null,
     through: candles.at(-1)?.t ?? null,
