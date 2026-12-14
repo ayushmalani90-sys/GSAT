@@ -31,6 +31,12 @@ const UP = new Set<MarketRegimeCode>(["STRONG_UPTREND", "WEAK_UPTREND"]);
 const DOWN = new Set<MarketRegimeCode>(["STRONG_DOWNTREND", "WEAK_DOWNTREND"]);
 const validCode = (code: MarketRegimeCode) => UP.has(code) || DOWN.has(code);
 
+export function isNewDirectionalRegime(previous: MarketRegimeCode, current: MarketRegimeCode): boolean {
+  const previousDirection = UP.has(previous) ? "up" : DOWN.has(previous) ? "down" : null;
+  const currentDirection = UP.has(current) ? "up" : DOWN.has(current) ? "down" : null;
+  return currentDirection !== null && previousDirection !== currentDirection;
+}
+
 function trueRange(candle: TechnicalCandle, previousClose?: number): number {
   if (previousClose == null) return candle.h - candle.l;
   return Math.max(candle.h - candle.l, Math.abs(candle.h - previousClose), Math.abs(candle.l - previousClose));
@@ -78,9 +84,7 @@ export function calculateRegimeTransitionQuality(input: TechnicalCandle[]): Regi
   for (let i = 1; i < codes.length; i += 1) {
     const previous = codes[i - 1], current = codes[i];
     if (!validCode(current)) continue;
-    const previousDirection = UP.has(previous) ? "up" : DOWN.has(previous) ? "down" : null;
-    const currentDirection = UP.has(current) ? "up" : DOWN.has(current) ? "down" : null;
-    if (previousDirection === currentDirection) continue;
+    if (!isNewDirectionalRegime(previous, current)) continue;
     events.push({ index: i + MIN_CLASSIFICATION_CANDLES - 1, direction: UP.has(current) ? "up" : "down" });
   }
 
