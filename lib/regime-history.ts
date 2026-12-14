@@ -1,5 +1,5 @@
 import type { TechnicalCandle } from "./technical";
-import { classifyMarketRegime, type MarketRegimeCode } from "./market-regime";
+import { classifyMarketRegimeSeries, type MarketRegimeCode } from "./market-regime";
 
 const VALID: MarketRegimeCode[] = ["STRONG_UPTREND","WEAK_UPTREND","CONSOLIDATION","WEAK_DOWNTREND","STRONG_DOWNTREND","TRANSITION"];
 export type RegimeHistoryStats = {
@@ -26,9 +26,7 @@ export function summarizeRegimeHistory(codes:MarketRegimeCode[],sourceCandles:nu
  return {status:"available",sourceCandles,classifiedCandles:valid.length,from,through,counts,percentages,transitionCount,transitions,mostFrequent,currentCode:codes.at(-1)??"INSUFFICIENT_DATA",explanation:`Across ${valid.length} valid classifications, the most frequent regime was ${mostFrequent.replaceAll("_"," ")} (${percentages[mostFrequent]??0}%). ${transitionCount} regime changes occurred in the observed window.`,limitation:"These frequencies describe only the available rolling BiQuote candle window. They are not long-term historical probabilities, forecasts, or trading signals."};
 }
 export function calculateRegimeHistory(input:TechnicalCandle[]):RegimeHistoryStats{
- const candles=[...input].filter(c=>[c.o,c.h,c.l,c.c].every(Number.isFinite)&&c.h>=c.l&&Number.isFinite(Date.parse(c.t))).sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
- const codes:MarketRegimeCode[]=[];
- for(let end=1;end<=candles.length;end++) codes.push(classifyMarketRegime(candles.slice(0,end)).code);
+ const { candles, codes } = classifyMarketRegimeSeries(input);
  const validIndexes=codes.map((code,i)=>VALID.includes(code)?i:-1).filter(i=>i>=0);
  const first=validIndexes.length?candles[validIndexes[0]]?.t??null:null;
  const last=validIndexes.length?candles[validIndexes[validIndexes.length-1]]?.t??null:null;
