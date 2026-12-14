@@ -13,20 +13,44 @@ import { buildCrossMetalRegimeMatrix } from "../../../lib/cross-metal-regime";
 import { calculateRegimeHistory } from "../../../lib/regime-history";
 import { calculateRegimeTransitionQuality } from "../../../lib/regime-transition-quality";
 import { calculateMarketBehaviour } from "../../../lib/market-behaviour";
+import { fetchStoredBiquoteHistory } from "../../../lib/market-data/supabase-history";
 
 type BiquoteTick = { symbol?: string; mid?: number; bid?: number; ask?: number; dayDiffPercent?: number; timestamp?: string; stale?: boolean; marketState?: string; quoteAgeSeconds?: number };
 type CandleResponse = { bars?: Array<Record<string, unknown>>; message?: string; nextCursor?: string; next_cursor?: string };
 const TIMEFRAMES = ["15m", "1H", "4H", "1D"] as const;
 type Timeframe = (typeof TIMEFRAMES)[number];
 type SymbolCode = "XAUUSD" | "XAGUSD";
-const MAX_CANDLES = 1000;
+const MAX_CANDLES = 10_000;
 const PROVIDER_ROLLING_WINDOW: Record<Timeframe, number> = { "15m": 192, "1H": 168, "4H": 180, "1D": 500 };
 const TF_AGGREGATION: Record<Timeframe, "15m" | "1h" | "4h" | "1d"> = { "15m": "15m", "1H": "1h", "4H": "4h", "1D": "1d" };
 
-async function fetchHistory(symbol: SymbolCode, interval: string): Promise<TechnicalCandle[]> {
+type HistoryResult = {
+  candles: TechnicalCandle[];
+  diagnostics: {
+    source: "Supabase BiQuote archive" | "BiQuote rolling fallback";
+    pagesRead: number;
+    storedRows: number;
+    duplicatesRemoved: number;
+    rejectedRows: number;
+    firstCandleAt: string | null;
+    lastCandleAt: string | null;
+    lastIngestedAt: string | null;
+  };
+};
+
+async function fetchHistory(symbol: SymbolCode, interval: string): Promise<HistoryResult> {
+  const stored = await fetchStoredBiquoteHistory(symbol, interval);
+  if (stored) {
+    return { candles: stored.candles, diagnostics: {
+      source: stored.source, pagesRead: stored.pagesRead, storedRows: stored.storedRows,
+      duplicatesRemoved: stored.duplicatesRemoved, rejectedRows: stored.rejectedRows,
+      firstCandleAt: stored.firstCandleAt, lastCandleAt: stored.lastCandleAt,
+      lastIngestedAt: stored.lastIngestedAt,
+    }};
+  }
   const all: Array<Record<string, unknown>> = [];
   const seen = new Set<string>();
-  let cursor: string | null = null;
+  let cursor: string | null = null, pagesRead = 0;
   for (let page = 0; page < 20 && all.length < MAX_CANDLES; page += 1) {
     const url = new URL("https://biquote.io/api/" + symbol + "/ohlc");
     url.searchParams.set("interval", interval);
@@ -38,14 +62,20 @@ async function fetchHistory(symbol: SymbolCode, interval: string): Promise<Techn
       throw new Error("BiQuote " + symbol + " " + interval + " candles unavailable (" + response.status + ")");
     }
     const data = (await response.json()) as CandleResponse;
+    pagesRead += 1;
     if (!Array.isArray(data.bars) || data.bars.length === 0) break;
     all.push(...data.bars);
     const next = data.nextCursor ?? data.next_cursor ?? null;
     if (!next || seen.has(next)) break;
-    seen.add(next);
-    cursor = next;
+    seen.add(next); cursor = next;
   }
-  return normalizeMasterCandles(all, symbol).map(({ symbol: _symbol, volume, tickVolume, ...c }) => ({ ...c, volume, tickVolume }));
+  const candles = normalizeMasterCandles(all, symbol).map(({ symbol: _symbol, volume, tickVolume, ...c }) => ({ ...c, volume, tickVolume }));
+  return { candles, diagnostics: {
+    source: "BiQuote rolling fallback", pagesRead, storedRows: 0,
+    duplicatesRemoved: Math.max(0, all.length - candles.length),
+    rejectedRows: Math.max(0, all.length - candles.length),
+    firstCandleAt: candles[0]?.t ?? null, lastCandleAt: candles.at(-1)?.t ?? null, lastIngestedAt: null,
+  }};
 }
 
 async function fetchBiquoteTick(symbol: SymbolCode) {
@@ -77,13 +107,20 @@ function analyzeWithHistory(candles: TechnicalCandle[]) {
   };
 }
 
-async function buildMtf(symbol: SymbolCode) {
-  const out: Record<string, ReturnType<typeof analyzeWithHistory>> = {};
-  for (const tf of TIMEFRAMES) {
-    const candles = await fetchHistory(symbol, TF_AGGREGATION[tf]);
-    out[tf] = analyzeWithHistory(candles);
+type MtfBundle = {
+  analysis: Record<Timeframe, ReturnType<typeof analyzeWithHistory>>;
+  history: Record<Timeframe, HistoryResult["diagnostics"]>;
+};
+
+async function buildMtf(symbol: SymbolCode): Promise<MtfBundle> {
+  const fetched = await Promise.all(TIMEFRAMES.map(async (tf) => [tf, await fetchHistory(symbol, TF_AGGREGATION[tf])] as const));
+  const analysis = {} as MtfBundle["analysis"];
+  const history = {} as MtfBundle["history"];
+  for (const [tf, result] of fetched) {
+    analysis[tf] = analyzeWithHistory(result.candles);
+    history[tf] = result.diagnostics;
   }
-  return out;
+  return { analysis, history };
 }
 
 export async function GET(request: Request) {
@@ -92,25 +129,31 @@ export async function GET(request: Request) {
   if (!(TIMEFRAMES as readonly string[]).includes(timeframeParam)) return NextResponse.json({ error: "Unsupported timeframe: " + timeframeParam }, { status: 400 });
   const timeframe = timeframeParam as Timeframe;
   try {
-    const [goldCandles, silverCandles, goldTick, silverTick, goldMtf, silverMtf] = await Promise.all([
-      fetchHistory("XAUUSD", TF_AGGREGATION[timeframe]),
-      fetchHistory("XAGUSD", TF_AGGREGATION[timeframe]),
+    const [goldTick, silverTick, goldMtf, silverMtf] = await Promise.all([
       fetchBiquoteTick("XAUUSD"), fetchBiquoteTick("XAGUSD"),
       buildMtf("XAUUSD"), buildMtf("XAGUSD"),
     ]);
-    const gold = analyzeWithHistory(goldCandles), silver = analyzeWithHistory(silverCandles);
+    const gold = goldMtf.analysis[timeframe], silver = silverMtf.analysis[timeframe];
+    const allSources = [...Object.values(goldMtf.history), ...Object.values(silverMtf.history)].map(x => x.source);
+    const historySource = allSources.every(x => x === "Supabase BiQuote archive") ? "Supabase BiQuote archive" : "BiQuote rolling fallback";
     const sourceMode = "biquote-native-timeframe";
     return NextResponse.json({
       source: ANALYSIS_SOURCE_POLICY.liveQuotes,
       dataArchitecture: sourceMode,
       generatedAt: new Date().toISOString(), timeframe,
       feed: { gold: { ...goldTick, price: goldTick.mid, source: "BiQuote" }, silver: { ...silverTick, price: silverTick.mid, source: "BiQuote" } },
-      history: { goldSamples: goldCandles.length, silverSamples: silverCandles.length, requestedLimit: MAX_CANDLES, documentedProviderRollingWindow: PROVIDER_ROLLING_WINDOW[timeframe], goldWindow: gold.historyWindow, silverWindow: silver.historyWindow },
+      history: {
+        source: historySource, requestedLimit: MAX_CANDLES,
+        documentedProviderRollingWindow: PROVIDER_ROLLING_WINDOW[timeframe],
+        goldSamples: gold.historyWindow.sampleCount, silverSamples: silver.historyWindow.sampleCount,
+        goldWindow: gold.historyWindow, silverWindow: silver.historyWindow,
+        archive: { gold: goldMtf.history, silver: silverMtf.history },
+      },
       gold: { intraday: gold }, silver: { intraday: silver },
-      mtf: { gold: goldMtf, silver: silverMtf },
+      mtf: { gold: goldMtf.analysis, silver: silverMtf.analysis },
       crossMetalRegime: buildCrossMetalRegimeMatrix(
-        Object.fromEntries(TIMEFRAMES.map(tf => [tf, goldMtf[tf].regime.code])),
-        Object.fromEntries(TIMEFRAMES.map(tf => [tf, silverMtf[tf].regime.code])),
+        Object.fromEntries(TIMEFRAMES.map(tf => [tf, goldMtf.analysis[tf].regime.code])),
+        Object.fromEntries(TIMEFRAMES.map(tf => [tf, silverMtf.analysis[tf].regime.code])),
         [...TIMEFRAMES],
       ),
       mtfRegimeAlignment: {
