@@ -22,8 +22,11 @@ export type TechnicalAnalysis = {
   volumeProfile: { poc: number | null; highVolumeNodes: number[]; lowVolumeNodes: number[]; interpretation: string };
   patterns: Array<{ name: string; direction: "Bullish" | "Bearish" | "Neutral"; confidence: number; description: string }>;
   confluence: {
+    direction: "Bearish" | "Neutral" | "Bullish";
+    strength: number;
+    /** @deprecated Alias of strength; retained for existing API consumers during migration. */
     score: number;
-    label: "Very Bearish" | "Bearish" | "Neutral" | "Bullish" | "Very Bullish";
+    label: "Bearish" | "Neutral" | "Bullish";
     coverage: number;
     components: Array<{ name: string; weight: number; score: number | null; contribution: number }>;
     interpretation: string;
@@ -153,61 +156,37 @@ function detectPatterns(candles: TechnicalCandle[]) {
   return patterns.slice(0, 4);
 }
 
-function confluenceLabel(score: number): TechnicalAnalysis["confluence"]["label"] {
-  if (score >= 80) return "Very Bullish";
-  if (score >= 60) return "Bullish";
-  if (score <= 20) return "Very Bearish";
-  if (score <= 40) return "Bearish";
-  return "Neutral";
+function confluenceDirection(value: number): "Bearish" | "Neutral" | "Bullish" {
+  return value >= 0.2 ? "Bullish" : value <= -0.2 ? "Bearish" : "Neutral";
 }
 
 function calculateConfluence(args: {
-  price: number | null;
-  ema20: number | null;
-  ema50: number | null;
-  ema200: number | null;
-  rsi14: number | null;
-  macdHistogram: number | null;
-  supports: Level[];
-  resistances: Level[];
-  patterns: TechnicalAnalysis["patterns"];
+  price: number | null; ema20: number | null; ema50: number | null; ema200: number | null;
+  rsi14: number | null; macdHistogram: number | null; supports: Level[];
+  resistances: Level[]; patterns: TechnicalAnalysis["patterns"];
 }): TechnicalAnalysis["confluence"] {
   const components: TechnicalAnalysis["confluence"]["components"] = [];
-  const emaValues = [
-    args.price != null && args.ema20 != null ? args.price > args.ema20 ? 100 : args.price < args.ema20 ? 0 : 50 : null,
-    args.price != null && args.ema50 != null ? args.price > args.ema50 ? 100 : args.price < args.ema50 ? 0 : 50 : null,
-    args.price != null && args.ema200 != null ? args.price > args.ema200 ? 100 : args.price < args.ema200 ? 0 : 50 : null,
-  ].filter((x): x is number => x != null);
-  components.push({ name: "EMA structure", weight: 25, score: emaValues.length ? emaValues.reduce((a, b) => a + b, 0) / emaValues.length : null, contribution: 0 });
-  components.push({ name: "RSI", weight: 15, score: args.rsi14 == null ? null : args.rsi14 > 50 && args.rsi14 < 70 ? 100 : args.rsi14 < 50 ? 0 : 50, contribution: 0 });
-  components.push({ name: "MACD", weight: 20, score: args.macdHistogram == null ? null : args.macdHistogram > 0 ? 100 : args.macdHistogram < 0 ? 0 : 50, contribution: 0 });
-  const pattern = args.patterns.find(p => p.direction !== "Neutral");
-  components.push({ name: "Price action", weight: 15, score: args.patterns.length ? pattern?.direction === "Bullish" ? 100 : pattern?.direction === "Bearish" ? 0 : 50 : null, contribution: 0 });
-  let levelScore: number | null = null;
-  if (args.price != null) {
-    const support = args.supports[0]?.price;
-    const resistance = args.resistances[0]?.price;
-    if (support != null && resistance != null && resistance > support) levelScore = Math.max(0, Math.min(100, ((args.price - support) / (resistance - support)) * 100));
-    else if (support != null && args.price >= support) levelScore = 65;
-    else if (resistance != null && args.price <= resistance) levelScore = 35;
-  }
-  components.push({ name: "Support / resistance", weight: 15, score: levelScore, contribution: 0 });
-  // ATR measures range/volatility, not bullish or bearish direction.
-  // It remains available in the volatility panel but is excluded from directional confluence.
-  const usable = components.filter(c => c.score != null);
-  const weightSum = usable.reduce((sum, c) => sum + c.weight, 0);
-  const weightedSum = usable.reduce((sum, c) => sum + (c.score ?? 0) * c.weight, 0);
-  const scoreValue = weightSum > 0 ? Math.round(weightedSum / weightSum) : 50;
-  const coverage = Math.round(weightSum);
-  for (const c of components) c.contribution = c.score == null ? 0 : Number(((c.score * c.weight) / Math.max(weightSum, 1)).toFixed(2));
+  const ema = [args.ema20, args.ema50, args.ema200]
+    .filter((v): v is number => args.price != null && v != null)
+    .map(v => Math.abs(args.price! - v) < 1e-8 ? 0 : args.price! > v ? 1 : -1);
+  components.push({ name: "EMA structure", weight: 25 * ema.length / 3, score: ema.length ? ema.reduce<number>((a,b)=>a+b,0) / ema.length * 100 : null, contribution: 0 });
+  components.push({ name: "RSI", weight: 15, score: args.rsi14 == null ? null : Math.max(-1, Math.min(1, (args.rsi14 - 50) / 20)) * 100, contribution: 0 });
+  components.push({ name: "MACD", weight: 20, score: args.macdHistogram == null ? null : args.macdHistogram > 0 ? 100 : args.macdHistogram < 0 ? -100 : 0, contribution: 0 });
+  const pWeight = args.patterns.reduce((s,p)=>s+p.confidence,0);
+  const pScore = pWeight ? args.patterns.reduce((s,p)=>s+(p.direction==="Bullish"?1:p.direction==="Bearish"?-1:0)*p.confidence,0)/pWeight*100 : null;
+  components.push({ name: "Price action", weight: 15, score: pScore, contribution: 0 });
+  components.push({ name: "Support / resistance context (not directionally scored)", weight: 0, score: null, contribution: 0 });
+  const baseWeight = 75;
+  const usable = components.filter(c=>c.score!=null && c.weight>0);
+  const weightSum = usable.reduce((s,c)=>s+c.weight,0);
+  const mean = weightSum ? usable.reduce((s,c)=>s+(c.score??0)/100*c.weight,0)/weightSum : 0;
+  const direction = confluenceDirection(mean);
+  const strength = Math.round(Math.abs(mean)*100);
+  const coverage = Math.round(weightSum/baseWeight*100);
+  for (const c of components) c.contribution = c.score==null || !weightSum ? 0 : Number((c.score/100*c.weight/weightSum*100).toFixed(2));
   return {
-    score: scoreValue,
-    label: confluenceLabel(scoreValue),
-    coverage,
-    components,
-    interpretation: coverage < 100
-      ? "Technical confluence is " + scoreValue + "/100 (" + confluenceLabel(scoreValue) + ") with " + coverage + "% weight coverage; unavailable inputs are excluded rather than fabricated."
-      : "Technical confluence is " + scoreValue + "/100 (" + confluenceLabel(scoreValue) + ") across the defined technical evidence set.",
+    score: strength, strength, direction, label: direction, coverage, components,
+    interpretation: "Directional bias: "+direction+". Confluence strength: "+strength+"/100, based on the net weighted agreement of available directional evidence. Evidence coverage: "+coverage+"%. Missing inputs are excluded. ATR is volatility only; S/R proximity is context, not direction.",
   };
 }
 
