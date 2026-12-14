@@ -16,10 +16,10 @@ async function compare(symbol: typeof SYMBOLS[number], timeframe: typeof TIMEFRA
   const payload = await response.json() as { bars?: Array<Record<string, unknown>> };
   if (!Array.isArray(payload.bars)) throw new Error("BiQuote response did not contain bars.");
   const provider = normalizeMasterCandles(payload.bars, symbol);
-  const stored = new Map(archive.candles.map(c => [c.t, c]));
+  const stored = new Map(archive.candles.map(c => [Date.parse(c.t), c]));
   let matched = 0, mismatches = 0, maxAbsDelta = 0;
   for (const candle of provider) {
-    const archived = stored.get(candle.t);
+    const archived = stored.get(Date.parse(candle.t));
     if (!archived) continue;
     matched += 1;
     const deltas = [Math.abs(archived.o - candle.o), Math.abs(archived.h - candle.h), Math.abs(archived.l - candle.l), Math.abs(archived.c - candle.c)];
