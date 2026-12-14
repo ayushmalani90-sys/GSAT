@@ -14,7 +14,7 @@ export function runStoredHistoryTests() {
   const normalized = normalizeStoredBiquoteRows([
     { ...base, candle_open: "2026-01-01T00:15:00.000Z" },
     base,
-    { ...base, close_price: 104 },
+    { ...base, close_price: 102.5 },
     { ...base, source: "OtherFeed", candle_open: "2026-01-01T00:30:00.000Z" },
     { ...base, candle_open: "2026-01-01T00:07:00.000Z" },
     { ...base, high_price: 98, candle_open: "2026-01-01T00:45:00.000Z" },
